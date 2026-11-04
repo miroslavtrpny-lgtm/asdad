@@ -3,19 +3,23 @@ import os
 import sys
 import time
 
-from . import bazos, bezrealitky, condition, market, reality_idnes, sreality, state as state_mod, tenant
+from . import bazos, bezrealitky, condition, market, reality_idnes, realitymix, reas, sreality, state as state_mod, tenant
 
 SOURCES = {
     "bazos": bazos,
     "sreality": sreality,
     "bezrealitky": bezrealitky,
     "reality_idnes": reality_idnes,
+    "realitymix": realitymix,
+    "reas": reas,
 }
 SOURCE_LABELS = {
     "bazos": "Bazoš.cz",
     "sreality": "Sreality.cz",
     "bezrealitky": "Bezrealitky.cz",
     "reality_idnes": "Reality.iDNES.cz",
+    "realitymix": "Realitymix.cz",
+    "reas": "Reas.cz",
 }
 NABIDKA_CHUNK_LIMIT = 3500
 
@@ -148,6 +152,7 @@ def main() -> None:
     seen, first_run = state_mod.load_state(sources=source_names)
     seen_ids = {name: set(seen[name]) for name in source_names}
     last_update_id = seen.get("last_update_id", 0)
+    primed = set(seen.get("primed_sources", []))
 
     all_listings = []
     for name, module in SOURCES.items():
@@ -164,6 +169,7 @@ def main() -> None:
             seen_ids[listing["source"]].add(listing["id"])
         state_to_save = {name: sorted(ids) for name, ids in seen_ids.items()}
         state_to_save["last_update_id"] = last_update_id
+        state_to_save["primed_sources"] = list(source_names)
         state_mod.save_state(state_to_save, sources=source_names)
         print(
             f"Prvý beh: {len(all_listings)} existujúcich inzerátov označených ako videných, "
@@ -176,6 +182,13 @@ def main() -> None:
             "Chýba TELEGRAM_BOT_TOKEN alebo TELEGRAM_CHAT_ID - nastav ich ako "
             "premenné prostredia (lokálne cez .env, na GitHub cez repo Secrets)."
         )
+
+    for name in source_names:
+        if name not in primed:
+            current = [l for l in all_listings if l["source"] == name]
+            seen_ids[name].update(l["id"] for l in current)
+            primed.add(name)
+            print(f"Nový zdroj {SOURCE_LABELS[name]}: {len(current)} existujúcich inzerátov označených ako videných (bez odoslania).")
 
     new_count = 0
     for listing in all_listings:
@@ -209,6 +222,7 @@ def main() -> None:
 
     state_to_save = {name: sorted(ids) for name, ids in seen_ids.items()}
     state_to_save["last_update_id"] = last_update_id
+    state_to_save["primed_sources"] = sorted(primed)
     state_mod.save_state(state_to_save, sources=source_names)
     print(f"Hotovo. Nových inzerátov odoslaných na Telegram: {new_count}")
 
