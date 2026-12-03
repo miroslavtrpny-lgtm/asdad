@@ -36,5 +36,11 @@ jobs:
           git config user.name "byt-bot"
           git config user.email "byt-bot@users.noreply.github.com"
           git add data/seen.json
-          git diff --cached --quiet || git commit -m "Update seen listings"
-          git push
+          git diff --cached --quiet && exit 0
+          git commit -m "Update seen listings"
+          # počas behu mohol prísť iný push (zmena kódu) - stiahni ho a pri konflikte v seen.json nechaj verziu z tohto behu
+          for attempt in 1 2 3; do
+            git push && exit 0
+            git pull --rebase -X theirs origin main
+          done
+          exit 1
