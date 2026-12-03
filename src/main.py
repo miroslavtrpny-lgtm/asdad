@@ -3,7 +3,7 @@ import os
 import sys
 import time
 
-from . import bazos, bezrealitky, condition, market, ownership, reality_idnes, realitymix, reas, sreality, state as state_mod, tenant
+from . import bazos, bezrealitky, condition, hyperinzerce, market, ownership, reality_idnes, realitymix, reas, sreality, state as state_mod, tenant
 
 SOURCES = {
     "bazos": bazos,
@@ -12,6 +12,7 @@ SOURCES = {
     "reality_idnes": reality_idnes,
     "realitymix": realitymix,
     "reas": reas,
+    "hyperinzerce": hyperinzerce,
 }
 SOURCE_LABELS = {
     "bazos": "Bazoš.cz",
@@ -20,6 +21,7 @@ SOURCE_LABELS = {
     "reality_idnes": "Reality.iDNES.cz",
     "realitymix": "Realitymix.cz",
     "reas": "Reas.cz",
+    "hyperinzerce": "Hyperinzerce.cz",
 }
 NABIDKA_CHUNK_LIMIT = 3500
 

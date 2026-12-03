@@ -3,7 +3,7 @@ from pathlib import Path
 
 DEFAULT_PATH = Path(__file__).resolve().parent.parent / "data" / "seen.json"
 MAX_KEEP_PER_SOURCE = 6000
-DEFAULT_SOURCES = ("bazos", "sreality", "bezrealitky", "reality_idnes", "realitymix", "reas")
+DEFAULT_SOURCES = ("bazos", "sreality", "bezrealitky", "reality_idnes", "realitymix", "reas", "hyperinzerce")
 # reality_idnes zámerne chýba: po oprave stránkovania sa musí znova ticho zaučiť
 LEGACY_PRIMED = ("bazos", "sreality", "bezrealitky")
 
