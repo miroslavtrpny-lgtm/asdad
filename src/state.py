@@ -25,6 +25,7 @@ def load_state(path=DEFAULT_PATH, sources=DEFAULT_SOURCES):
     is_first_run = all(not state[s] for s in sources)
     if "primed_sources" not in state:
         state["primed_sources"] = [] if is_first_run else [s for s in LEGACY_PRIMED if s in sources]
+    state.setdefault("price_range", [600000, 1000000])
     return state, is_first_run
 
 
@@ -32,6 +33,8 @@ def save_state(state, path=DEFAULT_PATH, sources=DEFAULT_SOURCES):
     trimmed = {s: state.get(s, [])[-MAX_KEEP_PER_SOURCE:] for s in sources}
     trimmed["last_update_id"] = state.get("last_update_id", 0)
     trimmed["primed_sources"] = sorted(state.get("primed_sources", []))
+    if "price_range" in state:
+        trimmed["price_range"] = state["price_range"]
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(trimmed, f, ensure_ascii=False, indent=2)

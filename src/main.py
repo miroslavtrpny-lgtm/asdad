@@ -153,6 +153,9 @@ def main() -> None:
     seen_ids = {name: set(seen[name]) for name in source_names}
     last_update_id = seen.get("last_update_id", 0)
     primed = set(seen.get("primed_sources", []))
+    price_range = [min_price, max_price]
+    if not first_run and seen.get("price_range", price_range) != price_range:
+        primed = set()  # nový cenový rozsah - staršie byty v ňom neposielať ako nové
 
     all_listings = []
     for name, module in SOURCES.items():
@@ -170,6 +173,7 @@ def main() -> None:
         state_to_save = {name: sorted(ids) for name, ids in seen_ids.items()}
         state_to_save["last_update_id"] = last_update_id
         state_to_save["primed_sources"] = list(source_names)
+        state_to_save["price_range"] = price_range
         state_mod.save_state(state_to_save, sources=source_names)
         print(
             f"Prvý beh: {len(all_listings)} existujúcich inzerátov označených ako videných, "
@@ -223,6 +227,7 @@ def main() -> None:
     state_to_save = {name: sorted(ids) for name, ids in seen_ids.items()}
     state_to_save["last_update_id"] = last_update_id
     state_to_save["primed_sources"] = sorted(primed)
+    state_to_save["price_range"] = price_range
     state_mod.save_state(state_to_save, sources=source_names)
     print(f"Hotovo. Nových inzerátov odoslaných na Telegram: {new_count}")
 
