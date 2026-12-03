@@ -34,7 +34,7 @@ def fetch_listings(max_price: int, min_price: int = 0, max_pages: int = 10, dela
     listings = []
     seen_ids = set()
     for page in range(1, max_pages + 1):
-        params = {"form[cena_normalizovana__to]": max_price}
+        params = {"form[cena_normalizovana__to]": max_price, "form[vlastnictvi][]": [1, 2]}  # 1 osobní, 2 družstevní
         if min_price:
             params["form[cena_normalizovana__from]"] = min_price
         if page > 1:

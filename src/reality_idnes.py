@@ -53,7 +53,9 @@ def fetch_listings(max_price: int, min_price: int = 0, max_pages: int = 30, dela
     listings = []
     seen_ids = set()
     for page in range(max_pages):
-        params = {"page": page} if page else {}
+        params = {"vlastnictvi": "osobni|druzstevni"}
+        if page:
+            params["page"] = page
         resp = requests.get(BASE_URL + SEARCH_PATH + price_path, params=params, headers=HEADERS, timeout=20)
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "lxml")

@@ -48,7 +48,7 @@ def fetch_listings(max_price: int, min_price: int = 0, max_pages: int = 20, dela
     listings = []
     page = 1
     while page <= max_pages:
-        params = {"cena-do": max_price, "strana": page}
+        params = {"cena-do": max_price, "strana": page, "vlastnictvi": "osobni,druzstevni"}
         if min_price:
             params["cena-od"] = min_price
         resp = requests.get(BASE_URL + SEARCH_PATH, params=params, headers=HEADERS, timeout=20)

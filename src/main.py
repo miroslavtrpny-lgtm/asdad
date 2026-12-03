@@ -3,7 +3,7 @@ import os
 import sys
 import time
 
-from . import bazos, bezrealitky, condition, market, reality_idnes, realitymix, reas, sreality, state as state_mod, tenant
+from . import bazos, bezrealitky, condition, market, ownership, reality_idnes, realitymix, reas, sreality, state as state_mod, tenant
 
 SOURCES = {
     "bazos": bazos,
@@ -62,6 +62,7 @@ def _format_message(listing: dict, min_price: int, max_price: int) -> str:
         f"📍 Adresa: {html.escape(listing['address'])}\n"
         f"📐 Dispozícia: {html.escape(listing['dispozice'])}\n"
         f"💰 Cena: {price_fmt} Kč\n"
+        f"🏷 Vlastníctvo: {html.escape(listing.get('ownership', 'neuvedené'))}\n"
         f"🧑‍🤝‍🧑 Nájomník: {html.escape(listing['tenant'])}\n"
         f"🔧 Stav: {html.escape(listing['condition'])}\n"
         f"{html.escape(_format_market_line(listing.get('market_estimate')))}\n"
@@ -190,8 +191,10 @@ def main() -> None:
     for name, module in SOURCES.items():
         print(f"Sťahujem inzeráty z {SOURCE_LABELS[name]}...")
         listings = module.fetch_listings(max_price, min_price=min_price)
-        print(f"  nájdených {len(listings)} inzerátov od {min_price} do {max_price} Kč")
-        all_listings.extend(listings)
+        kept = [l for l in listings if not ownership.excluded_reason(l["title"], l["url"], l.get("description", ""))]
+        print(f"  nájdených {len(listings)} inzerátov od {min_price} do {max_price} Kč, "
+              f"vyradených {len(listings) - len(kept)} (dražba, podiel, obecný byt, prevod nájmu, výmena)")
+        all_listings.extend(kept)
 
     if token and chat_id:
         last_update_id = _handle_commands(telegram, token, chat_id, last_update_id, all_listings, min_price, max_price)
@@ -231,6 +234,11 @@ def main() -> None:
         seen_ids[source].add(listing_id)
 
         full_description = _resolve_description(listing)
+        reason = ownership.excluded_reason(listing["title"], listing["url"], full_description)
+        if reason:
+            print(f"  vyradený ({reason}): {listing['url']}")
+            continue
+        listing["ownership"] = ownership.detect(f"{listing['title']} {full_description}")
         listing["tenant"] = tenant.detect_tenant(full_description)
         listing["condition"] = condition.detect_condition(full_description)
 
