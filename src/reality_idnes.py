@@ -45,26 +45,23 @@ def _parse_surface(text: str):
     return round(float(m.group(1).replace(",", "."))) if m else None
 
 
-def fetch_listings(max_price: int, min_price: int = 0, max_pages: int = 1, delay: float = 1.0):
+def fetch_listings(max_price: int, min_price: int = 0, max_pages: int = 30, delay: float = 1.0):
     """Scrapes reality.idnes.cz search results (sale, flats) filtered to
-    min_price <= price <= max_price. iDNES doesn't reliably paginate this
-    search (the `str` page parameter has no effect once results fit on one
-    page), so for the price ranges this bot targets a single page already
-    covers the full result set."""
+    min_price <= price <= max_price. Paging only works on the canonical
+    "cena-..." URL (?page=N, zero-based), not together with f[...] params."""
+    price_path = f"cena-nad-{min_price}-do-{max_price}/" if min_price else f"cena-do-{max_price}/"
     listings = []
-    for page in range(1, max_pages + 1):
-        params = {"f[priceMax]": max_price}
-        if min_price:
-            params["f[priceMin]"] = min_price
-        if page > 1:
-            params["str"] = page
-        resp = requests.get(BASE_URL + SEARCH_PATH, params=params, headers=HEADERS, timeout=20)
+    seen_ids = set()
+    for page in range(max_pages):
+        params = {"page": page} if page else {}
+        resp = requests.get(BASE_URL + SEARCH_PATH + price_path, params=params, headers=HEADERS, timeout=20)
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "lxml")
         cards = soup.select("div.c-products__item")
         if not cards:
             break
 
+        new_on_page = 0
         for card in cards:
             if "c-products__item-advertisment" in card.get("class", []):
                 continue
@@ -76,6 +73,10 @@ def fetch_listings(max_price: int, min_price: int = 0, max_pages: int = 1, delay
             if not id_match:
                 continue
             listing_id = id_match.group(1)
+            if listing_id in seen_ids:
+                continue
+            seen_ids.add(listing_id)
+            new_on_page += 1
 
             title_el = card.select_one("h2.c-products__title")
             title = title_el.get_text(" ", strip=True) if title_el else ""
@@ -109,6 +110,8 @@ def fetch_listings(max_price: int, min_price: int = 0, max_pages: int = 1, delay
                 }
             )
 
+        if not new_on_page:
+            break
         time.sleep(delay)
 
     return listings

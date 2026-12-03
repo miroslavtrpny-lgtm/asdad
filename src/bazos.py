@@ -33,10 +33,11 @@ def _parse_surface(*texts):
     return None
 
 
-def fetch_listings(max_price: int, min_price: int = 0, max_pages: int = 20, delay: float = 1.0):
+def fetch_listings(max_price: int, min_price: int = 0, max_pages: int = 60, delay: float = 1.0):
     """Scrapes reality.bazos.cz/prodam/byt/ filtered to min_price <= price <= max_price,
     across the whole Czech Republic. Returns a list of dicts."""
     listings = []
+    seen_ids = set()  # "TOP" inzeráty sa opakujú na viacerých stranách
     offset = 0
     while offset < max_pages * PAGE_SIZE:
         params = {
@@ -67,6 +68,9 @@ def fetch_listings(max_price: int, min_price: int = 0, max_pages: int = 20, dela
             if not id_match:
                 continue
             listing_id = id_match.group(1)
+            if listing_id in seen_ids:
+                continue
+            seen_ids.add(listing_id)
 
             title = link_el.get_text(strip=True)
             desc_el = card.select_one(".popis")
