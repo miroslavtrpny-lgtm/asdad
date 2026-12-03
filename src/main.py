@@ -81,23 +81,24 @@ def _resolve_description(listing: dict) -> str:
         return listing.get("description", "")
 
 
-def _reply_nabidka(telegram, token: str, chat_id: str, listings: list, min_price: int, max_price: int) -> None:
-    range_fmt = _format_price_range(min_price, max_price)
-    if not listings:
-        telegram.send_message(token, chat_id, f"Aktuálne nie je v ponuke žiadny byt {range_fmt}.")
-        return
+HELP_TEXT = (
+    "🤖 <b>Príkazy</b>\n"
+    "/vsechno – všetky aktuálne byty v našom cenovom rozsahu\n"
+    "/krupka – byty v danom meste (funguje pre každé mesto, napr. /most, /praha, /usti_nad_labem)\n"
+    "Názov mesta píš bez diakritiky, viacslovný s podčiarkovníkom."
+)
+_HELP_COMMANDS = {"start", "help", "pomoc"}
+_ALL_COMMANDS = {"vsechno", "nabidka"}
 
+
+def _send_listing_list(telegram, token: str, chat_id: str, listings: list, title: str) -> None:
     ordered = sorted(listings, key=lambda l: l["price"])
-    header = f"📋 <b>Aktuálne byty {range_fmt}</b> ({len(ordered)} inzerátov):\n\n"
-
-    lines = []
-    for i, listing in enumerate(ordered, 1):
-        price_fmt = f"{listing['price']:,}".replace(",", " ")
-        lines.append(
-            f"{i}. {price_fmt} Kč | {html.escape(listing['dispozice'])} | "
-            f"{html.escape(listing['address'])} | {SOURCE_LABELS[listing['source']]}\n{listing['url']}"
-        )
-
+    header = f"📋 <b>{html.escape(title)}</b> ({len(ordered)} inzerátov):\n\n"
+    lines = [
+        f"{i}. {_fmt_kc(l['price'])} Kč | {html.escape(l['dispozice'])} | "
+        f"{html.escape(l['address'])} | {SOURCE_LABELS[l['source']]}\n{l['url']}"
+        for i, l in enumerate(ordered, 1)
+    ]
     chunk = header
     for line in lines:
         candidate = f"{chunk}{line}\n\n"
@@ -107,8 +108,20 @@ def _reply_nabidka(telegram, token: str, chat_id: str, listings: list, min_price
             chunk = f"{line}\n\n"
         else:
             chunk = candidate
-    if chunk.strip():
-        telegram.send_message(token, chat_id, chunk.rstrip())
+    telegram.send_message(token, chat_id, chunk.rstrip())
+
+
+def _city_query(text: str) -> str:
+    """'/usti_nad_labem', '/Ústí nad Labem' aj '/krupka@MojBot' -> slug 'usti-nad-labem' / 'krupka'."""
+    first, _, rest = text[1:].partition(" ")
+    first = first.split("@")[0]
+    return market._slugify(f"{first} {rest}".replace("_", " "))
+
+
+def _in_city(listing: dict, city_slug: str) -> bool:
+    # Bazoš uvádza len okresné mesto, skutočná obec býva v nadpise alebo popise
+    haystack = " ".join(listing.get(k) or "" for k in ("address", "title", "description"))
+    return f"-{city_slug}-" in f"-{market._slugify(haystack)}-"
 
 
 def _handle_commands(telegram, token: str, chat_id: str, last_update_id: int, all_listings: list, min_price: int, max_price: int) -> int:
@@ -118,24 +131,40 @@ def _handle_commands(telegram, token: str, chat_id: str, last_update_id: int, al
         print(f"  chyba pri čítaní Telegram príkazov: {exc}", file=sys.stderr)
         return last_update_id
 
+    range_fmt = _format_price_range(min_price, max_price)
     new_last_update_id = last_update_id
     for update in updates:
         new_last_update_id = max(new_last_update_id, update.get("update_id", new_last_update_id))
         message = update.get("message") or {}
         text = (message.get("text") or "").strip()
-        if not text:
+        if not text.startswith("/"):
             continue
         msg_chat_id = str(message.get("chat", {}).get("id", ""))
         if msg_chat_id != str(chat_id):
             continue  # ignoruj príkazy z iných chatov, nie je to náš nakonfigurovaný chat
 
-        command = text.split()[0].split("@")[0].lower()
-        if command == "/nabidka":
-            print(f"  prijatý príkaz /nabidka (chat {msg_chat_id})")
-            try:
-                _reply_nabidka(telegram, token, chat_id, all_listings, min_price, max_price)
-            except Exception as exc:  # noqa: BLE001
-                print(f"  chyba pri odpovedi na /nabidka: {exc}", file=sys.stderr)
+        query = _city_query(text)
+        print(f"  prijatý príkaz {text!r}")
+        try:
+            if not query or query in _HELP_COMMANDS:
+                telegram.send_message(token, chat_id, HELP_TEXT)
+            elif query in _ALL_COMMANDS:
+                if all_listings:
+                    _send_listing_list(telegram, token, chat_id, all_listings, f"Aktuálne byty {range_fmt}")
+                else:
+                    telegram.send_message(token, chat_id, f"Aktuálne nie je v ponuke žiadny byt {range_fmt}.")
+            else:
+                found = [l for l in all_listings if _in_city(l, query)]
+                if found:
+                    _send_listing_list(telegram, token, chat_id, found, f"Byty – {query.replace('-', ' ')}, {range_fmt}")
+                else:
+                    telegram.send_message(
+                        token, chat_id,
+                        f"V lokalite „{html.escape(query.replace('-', ' '))}“ teraz nie je žiadny byt {range_fmt}.\n"
+                        "Skús /vsechno alebo iné mesto (bez diakritiky, viacslovné s podčiarkovníkom, napr. /usti_nad_labem).",
+                    )
+        except Exception as exc:  # noqa: BLE001
+            print(f"  chyba pri odpovedi na {text!r}: {exc}", file=sys.stderr)
 
     return new_last_update_id
 
