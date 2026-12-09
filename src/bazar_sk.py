@@ -31,7 +31,8 @@ def fetch_listings(max_price: int, min_price: int = 0, max_pages: int = 10, dela
     seen_ids = set()
     for page in range(1, max_pages + 1):
         params = {"p[page]": page} if page > 1 else {}
-        resp = requests.get(SEARCH_URL, params=params, headers=HEADERS, timeout=30)
+        # z GitHub serverov sa Bazar.sk nedá pripojiť - krátke čakanie na spojenie, nech to nebrzdí beh
+        resp = requests.get(SEARCH_URL, params=params, headers=HEADERS, timeout=(8, 30))
         resp.raise_for_status()
 
         new_on_page = 0

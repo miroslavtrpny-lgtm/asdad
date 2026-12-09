@@ -107,8 +107,10 @@ Ten istý kód beží aj pre Slovensko (`COUNTRY=sk`), v tom istom 5-minútovom 
 ale s vlastným Telegram botom, vlastnou skupinou a vlastnou pamäťou (`data/seen_sk.json`).
 
 - Zdroje: Bazoš.sk, Nehnuteľnosti.sk (rovnaké inzeráty majú aj Reality.sk a Byty.sk),
-  TopReality.sk, Bazar.sk. Vynechané: Bezrealitky.sk (v rozsahu žiadne slovenské byty),
-  Trh.sk a Avizo.sk (v rozsahu takmer nič), weby realitných kancelárií (duplicity).
+  TopReality.sk, Byt.sk, Inzercia.sk (cez jej JSON API), Bazar.sk (z GitHub serverov
+  nedostupný - blokuje ich, preskakuje sa). Vynechané: Bezrealitky.sk (v rozsahu žiadne
+  slovenské byty), Trh.sk (1-2 byty), Avizo.sk (~15 bytov, načítava sa len JavaScriptom),
+  weby realitných kancelárií (duplicity).
 - Cena: 24 500 – 60 000 € (600 000 Kč podľa kurzu ECB z 8. 12. 2026). Zmena cez repo
   Variables `MIN_PRICE_EUR` / `MAX_PRICE_EUR`.
 - Odhad hodnoty a nájmu: porovnanie s bytmi s rovnakým počtom izieb v tej istej obci

@@ -3,7 +3,8 @@ import os
 import sys
 import time
 
-from . import (bazar_sk, bazos, bazos_sk, bezrealitky, condition, dispozice, hyperinzerce, market, market_sk, nehnutelnosti,
+from . import (bazar_sk, bazos, bazos_sk, bezrealitky, byt_sk, condition, dispozice, hyperinzerce, inzercia_sk, market,
+               market_sk, nehnutelnosti,
                ownership, reality_idnes, realitymix, reas, sreality, state as state_mod, tenant, topreality)
 
 # Rovnaký bot beží pre Česko aj Slovensko (env COUNTRY), každý s vlastnou
@@ -26,9 +27,9 @@ COUNTRIES = {
     },
     "sk": {
         "sources": {"bazos_sk": bazos_sk, "nehnutelnosti": nehnutelnosti, "topreality": topreality,
-                    "bazar_sk": bazar_sk},
+                    "byt_sk": byt_sk, "inzercia_sk": inzercia_sk, "bazar_sk": bazar_sk},
         "labels": {"bazos_sk": "Bazoš.sk", "nehnutelnosti": "Nehnuteľnosti.sk", "topreality": "TopReality.sk",
-                   "bazar_sk": "Bazar.sk"},
+                   "byt_sk": "Byt.sk", "inzercia_sk": "Inzercia.sk", "bazar_sk": "Bazar.sk"},
         "state_file": "seen_sk.json",
         "currency": "€",
         "price_env": ("MIN_PRICE_EUR", "MAX_PRICE_EUR"),
