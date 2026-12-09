@@ -256,9 +256,15 @@ def main() -> None:
         primed = set()  # nový cenový rozsah - staršie byty v ňom neposielať ako nové
 
     all_listings = []
+    failed = set()
     for name, module in SOURCES.items():
         print(f"Sťahujem inzeráty z {SOURCE_LABELS[name]}...")
-        listings = module.fetch_listings(max_price, min_price=min_price)
+        try:
+            listings = module.fetch_listings(max_price, min_price=min_price)
+        except Exception as exc:  # noqa: BLE001 - nedostupný portál nesmie zhodiť ostatné
+            print(f"  {SOURCE_LABELS[name]} je nedostupný, preskakujem: {exc}", file=sys.stderr)
+            failed.add(name)
+            continue
         kept = [l for l in listings if not ownership.excluded_reason(l["title"], l["url"], l.get("description", ""))]
         print(f"  nájdených {len(listings)} inzerátov od {min_price} do {max_price} {CFG['currency']}, "
               f"vyradených {len(listings) - len(kept)} (dražba, podiel, obecný byt, prevod nájmu, výmena)")
@@ -272,7 +278,7 @@ def main() -> None:
             seen_ids[listing["source"]].add(listing["id"])
         state_to_save = {name: sorted(ids) for name, ids in seen_ids.items()}
         state_to_save["last_update_id"] = last_update_id
-        state_to_save["primed_sources"] = list(source_names)
+        state_to_save["primed_sources"] = [n for n in source_names if n not in failed]
         state_to_save["price_range"] = price_range
         state_mod.save_state(state_to_save, path=state_path, sources=source_names)
         print(
@@ -288,7 +294,7 @@ def main() -> None:
         )
 
     for name in source_names:
-        if name not in primed:
+        if name not in primed and name not in failed:
             current = [l for l in all_listings if l["source"] == name]
             seen_ids[name].update(l["id"] for l in current)
             primed.add(name)
