@@ -24,18 +24,37 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - run: python -m src.main
+      - name: Česko
+        run: python -m src.main
         env:
+          COUNTRY: cz
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           MAX_PRICE_CZK: ${{ vars.MAX_PRICE_CZK }}
           MIN_PRICE_CZK: ${{ vars.MIN_PRICE_CZK }}
 
-      - name: Uložiť stav (seen.json)
+      # beží aj keď české kolo zlyhá, nech jedna krajina nezhodí druhú
+      - name: Slovensko
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Slovenský bot ešte nie je nastavený (chýbajú secrets TELEGRAM_BOT_TOKEN_SK a TELEGRAM_CHAT_ID_SK) - preskakujem."
+            exit 0
+          fi
+          python -m src.main
+        env:
+          COUNTRY: sk
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN_SK }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID_SK }}
+          MAX_PRICE_EUR: ${{ vars.MAX_PRICE_EUR }}
+          MIN_PRICE_EUR: ${{ vars.MIN_PRICE_EUR }}
+
+      - name: Uložiť stav (seen.json, seen_sk.json)
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "byt-bot"
           git config user.email "byt-bot@users.noreply.github.com"
-          git add data/seen.json
+          git add data/
           git diff --cached --quiet && exit 0
           git commit -m "Update seen listings"
           # počas behu mohol prísť iný push (zmena kódu) - stiahni ho a pri konflikte v seen.json nechaj verziu z tohto behu

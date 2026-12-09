@@ -3,39 +3,70 @@ import os
 import sys
 import time
 
-from . import bazos, bezrealitky, condition, hyperinzerce, market, ownership, reality_idnes, realitymix, reas, sreality, state as state_mod, tenant
+from . import (bazar_sk, bazos, bazos_sk, bezrealitky, condition, dispozice, hyperinzerce, market, market_sk, nehnutelnosti,
+               ownership, reality_idnes, realitymix, reas, sreality, state as state_mod, tenant, topreality)
 
-SOURCES = {
-    "bazos": bazos,
-    "sreality": sreality,
-    "bezrealitky": bezrealitky,
-    "reality_idnes": reality_idnes,
-    "realitymix": realitymix,
-    "reas": reas,
-    "hyperinzerce": hyperinzerce,
+# Rovnaký bot beží pre Česko aj Slovensko (env COUNTRY), každý s vlastnou
+# Telegram skupinou, vlastnými zdrojmi a vlastnou pamäťou videných inzerátov.
+COUNTRIES = {
+    "cz": {
+        "sources": {"bazos": bazos, "sreality": sreality, "bezrealitky": bezrealitky,
+                    "reality_idnes": reality_idnes, "realitymix": realitymix, "reas": reas,
+                    "hyperinzerce": hyperinzerce},
+        "labels": {"bazos": "Bazoš.cz", "sreality": "Sreality.cz", "bezrealitky": "Bezrealitky.cz",
+                   "reality_idnes": "Reality.iDNES.cz", "realitymix": "Realitymix.cz", "reas": "Reas.cz",
+                   "hyperinzerce": "Hyperinzerce.cz"},
+        "state_file": "seen.json",
+        "currency": "Kč",
+        "price_env": ("MIN_PRICE_CZK", "MAX_PRICE_CZK"),
+        "default_range": (600_000, 1_000_000),
+        "market": market,
+        "all_command": "vsechno",
+        "city_examples": "/krupka, /most, /praha, /usti_nad_labem",
+    },
+    "sk": {
+        "sources": {"bazos_sk": bazos_sk, "nehnutelnosti": nehnutelnosti, "topreality": topreality,
+                    "bazar_sk": bazar_sk},
+        "labels": {"bazos_sk": "Bazoš.sk", "nehnutelnosti": "Nehnuteľnosti.sk", "topreality": "TopReality.sk",
+                   "bazar_sk": "Bazar.sk"},
+        "state_file": "seen_sk.json",
+        "currency": "€",
+        "price_env": ("MIN_PRICE_EUR", "MAX_PRICE_EUR"),
+        "default_range": (24_500, 60_000),  # 600 000 Kč podľa kurzu ECB z 8. 12. 2026 (24,485 Kč/€)
+        "market": market_sk,
+        "all_command": "vsetko",
+        "city_examples": "/kosice, /levice, /banska_bystrica, /ziar_nad_hronom",
+    },
 }
-SOURCE_LABELS = {
-    "bazos": "Bazoš.cz",
-    "sreality": "Sreality.cz",
-    "bezrealitky": "Bezrealitky.cz",
-    "reality_idnes": "Reality.iDNES.cz",
-    "realitymix": "Realitymix.cz",
-    "reas": "Reas.cz",
-    "hyperinzerce": "Hyperinzerce.cz",
-}
+CFG = COUNTRIES["cz"]
+SOURCES = dict(CFG["sources"])
+SOURCE_LABELS = dict(CFG["labels"])
 NABIDKA_CHUNK_LIMIT = 3500
+
+
+def _configure(country: str) -> None:
+    global CFG
+    CFG = COUNTRIES[country]
+    SOURCES.clear()
+    SOURCES.update(CFG["sources"])
+    SOURCE_LABELS.clear()
+    SOURCE_LABELS.update(CFG["labels"])
 
 
 def _fmt_kc(amount: int) -> str:
     return f"{amount:,}".replace(",", " ")
 
 
+def _money(amount: int, suffix: str = "") -> str:
+    return f"{_fmt_kc(amount)} {CFG['currency']}{suffix}"
+
+
 def _format_market_line(market_estimate) -> str:
     if not market_estimate:
         return "📊 Odhad hodnoty: neuvedené (nedostatok porovnateľných bytov v okolí)"
-    parts = [f"medián okolia {_fmt_kc(market_estimate['median_price_per_m2'])} Kč/m²"]
+    parts = [f"medián okolia {_money(market_estimate['median_price_per_m2'], '/m²')}"]
     if market_estimate["estimated_value"]:
-        parts.append(f"odhad ~{_fmt_kc(market_estimate['estimated_value'])} Kč")
+        parts.append(f"odhad ~{_money(market_estimate['estimated_value'])}")
     parts.append(f"z {market_estimate['comps_count']} porovnateľných")
     return f"📊 Odhad hodnoty: {market_estimate['verdict']} ({', '.join(parts)})"
 
@@ -44,26 +75,26 @@ def _format_rent_line(rent_estimate) -> str:
     if not rent_estimate:
         return "🏦 Odhad nájmu: neuvedené (nedostatok porovnateľných bytov v okolí)"
     if "value" in rent_estimate:
-        return f"🏦 Nájom: {_fmt_kc(rent_estimate['value'])} Kč/mesiac ({rent_estimate['source']})"
+        return f"🏦 Nájom: {_money(rent_estimate['value'], '/mesiac')} ({rent_estimate['source']})"
     return (
-        f"🏦 Odhad nájmu: {_fmt_kc(rent_estimate['low'])}–{_fmt_kc(rent_estimate['high'])} Kč/mesiac "
+        f"🏦 Odhad nájmu: {_fmt_kc(rent_estimate['low'])}–{_money(rent_estimate['high'], '/mesiac')} "
         f"({rent_estimate['source']}, z {rent_estimate['comps_count']} porovnateľných)"
     )
 
 
 def _format_price_range(min_price: int, max_price: int) -> str:
-    return f"od {_fmt_kc(min_price)} do {_fmt_kc(max_price)} Kč" if min_price else f"do {_fmt_kc(max_price)} Kč"
+    return f"od {_fmt_kc(min_price)} do {_money(max_price)}" if min_price else f"do {_money(max_price)}"
 
 
 def _format_message(listing: dict, min_price: int, max_price: int) -> str:
-    price_fmt = _fmt_kc(listing["price"])
+    price_fmt = _money(listing["price"])
     range_fmt = _format_price_range(min_price, max_price)
     return (
         f"🏠 <b>Nový byt {range_fmt}</b> ({SOURCE_LABELS[listing['source']]})\n"
         f"{html.escape(listing['title'])}\n\n"
         f"📍 Adresa: {html.escape(listing['address'])}\n"
         f"📐 Dispozícia: {html.escape(listing['dispozice'])}\n"
-        f"💰 Cena: {price_fmt} Kč\n"
+        f"💰 Cena: {price_fmt}\n"
         f"🏷 Vlastníctvo: {html.escape(listing.get('ownership', 'neuvedené'))}\n"
         f"🧑‍🤝‍🧑 Nájomník: {html.escape(listing['tenant'])}\n"
         f"🔧 Stav: {html.escape(listing['condition'])}\n"
@@ -84,23 +115,53 @@ def _resolve_description(listing: dict) -> str:
         return listing.get("description", "")
 
 
-HELP_TEXT = (
-    "🤖 <b>Príkazy</b>\n"
-    "/vsechno – všetky aktuálne byty v našom cenovom rozsahu\n"
-    "/krupka – byty v danom meste (funguje pre každé mesto, napr. /most, /praha, /usti_nad_labem)\n"
-    "Názov mesta píš bez diakritiky, viacslovný s podčiarkovníkom."
-)
+def _help_text() -> str:
+    first_city = CFG["city_examples"].split(",")[0]
+    return (
+        "🤖 <b>Príkazy</b>\n"
+        f"/{CFG['all_command']} – všetky aktuálne byty v našom cenovom rozsahu\n"
+        f"{first_city} – byty v danom meste (funguje pre každé mesto, napr. {CFG['city_examples']})\n"
+        "Názov mesta píš bez diakritiky, viacslovný s podčiarkovníkom."
+    )
+
+
 _HELP_COMMANDS = {"start", "help", "pomoc"}
-_ALL_COMMANDS = {"vsechno", "nabidka"}
+_ALL_COMMANDS = {"vsechno", "vsetko", "nabidka"}
+
+
+def _fingerprint(listing: dict):
+    return (listing["price"], dispozice.rooms(listing.get("dispozice")), listing.get("surface_m2"))
+
+
+def _same_flat(a, b) -> bool:
+    """Ten istý byt inzerovaný na viacerých portáloch: rovnaká cena a počet izieb,
+    plocha do 3 m² (ak ju poznajú oba inzeráty). Bez známeho počtu izieb nespájame."""
+    if a[0] != b[0] or a[1] is None or a[1] != b[1]:
+        return False
+    return abs(a[2] - b[2]) <= 3 if a[2] and b[2] else True
+
+
+def _group_duplicates(listings: list) -> list:
+    groups = []  # [(representative listing, [source labels])]
+    for listing in sorted(listings, key=lambda l: l["price"]):
+        fp = _fingerprint(listing)
+        group = next((g for g in groups if _same_flat(_fingerprint(g[0]), fp)), None)
+        label = SOURCE_LABELS[listing["source"]]
+        if group:
+            if label not in group[1]:
+                group[1].append(label)
+        else:
+            groups.append((listing, [label]))
+    return groups
 
 
 def _send_listing_list(telegram, token: str, chat_id: str, listings: list, title: str) -> None:
-    ordered = sorted(listings, key=lambda l: l["price"])
-    header = f"📋 <b>{html.escape(title)}</b> ({len(ordered)} inzerátov):\n\n"
+    groups = _group_duplicates(listings)
+    header = f"📋 <b>{html.escape(title)}</b> ({len(groups)} bytov):\n\n"
     lines = [
-        f"{i}. {_fmt_kc(l['price'])} Kč | {html.escape(l['dispozice'])} | "
-        f"{html.escape(l['address'])} | {SOURCE_LABELS[l['source']]}\n{l['url']}"
-        for i, l in enumerate(ordered, 1)
+        f"{i}. {_money(l['price'])} | {html.escape(l['dispozice'])} | "
+        f"{html.escape(l['address'])} | {' + '.join(labels)}\n{l['url']}"
+        for i, (l, labels) in enumerate(groups, 1)
     ]
     chunk = header
     for line in lines:
@@ -150,7 +211,7 @@ def _handle_commands(telegram, token: str, chat_id: str, last_update_id: int, al
         print(f"  prijatý príkaz {text!r}")
         try:
             if not query or query in _HELP_COMMANDS:
-                telegram.send_message(token, chat_id, HELP_TEXT)
+                telegram.send_message(token, chat_id, _help_text())
             elif query in _ALL_COMMANDS:
                 if all_listings:
                     _send_listing_list(telegram, token, chat_id, all_listings, f"Aktuálne byty {range_fmt}")
@@ -164,7 +225,8 @@ def _handle_commands(telegram, token: str, chat_id: str, last_update_id: int, al
                     telegram.send_message(
                         token, chat_id,
                         f"V lokalite „{html.escape(query.replace('-', ' '))}“ teraz nie je žiadny byt {range_fmt}.\n"
-                        "Skús /vsechno alebo iné mesto (bez diakritiky, viacslovné s podčiarkovníkom, napr. /usti_nad_labem).",
+                        f"Skús /{CFG['all_command']} alebo iné mesto (bez diakritiky, viacslovné s podčiarkovníkom, "
+                        f"napr. {CFG['city_examples'].split(', ')[-1]}).",
                     )
         except Exception as exc:  # noqa: BLE001
             print(f"  chyba pri odpovedi na {text!r}: {exc}", file=sys.stderr)
@@ -173,15 +235,19 @@ def _handle_commands(telegram, token: str, chat_id: str, last_update_id: int, al
 
 
 def main() -> None:
+    _configure((os.environ.get("COUNTRY") or "cz").lower())
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID")
-    max_price = int(os.environ.get("MAX_PRICE_CZK") or "1000000")
-    min_price = int(os.environ.get("MIN_PRICE_CZK") or "600000")
+    min_env, max_env = CFG["price_env"]
+    min_price = int(os.environ.get(min_env) or CFG["default_range"][0])
+    max_price = int(os.environ.get(max_env) or CFG["default_range"][1])
+    state_path = state_mod.DEFAULT_PATH.parent / CFG["state_file"]
+    estimator = CFG["market"]
 
     from . import telegram  # imported here so a first (priming) run works without credentials
 
     source_names = tuple(SOURCES.keys())
-    seen, first_run = state_mod.load_state(sources=source_names)
+    seen, first_run = state_mod.load_state(path=state_path, sources=source_names)
     seen_ids = {name: set(seen[name]) for name in source_names}
     last_update_id = seen.get("last_update_id", 0)
     primed = set(seen.get("primed_sources", []))
@@ -194,7 +260,7 @@ def main() -> None:
         print(f"Sťahujem inzeráty z {SOURCE_LABELS[name]}...")
         listings = module.fetch_listings(max_price, min_price=min_price)
         kept = [l for l in listings if not ownership.excluded_reason(l["title"], l["url"], l.get("description", ""))]
-        print(f"  nájdených {len(listings)} inzerátov od {min_price} do {max_price} Kč, "
+        print(f"  nájdených {len(listings)} inzerátov od {min_price} do {max_price} {CFG['currency']}, "
               f"vyradených {len(listings) - len(kept)} (dražba, podiel, obecný byt, prevod nájmu, výmena)")
         all_listings.extend(kept)
 
@@ -208,7 +274,7 @@ def main() -> None:
         state_to_save["last_update_id"] = last_update_id
         state_to_save["primed_sources"] = list(source_names)
         state_to_save["price_range"] = price_range
-        state_mod.save_state(state_to_save, sources=source_names)
+        state_mod.save_state(state_to_save, path=state_path, sources=source_names)
         print(
             f"Prvý beh: {len(all_listings)} existujúcich inzerátov označených ako videných, "
             "bez odoslania na Telegram. Od ďalšieho behu prídu už len nové inzeráty."
@@ -228,12 +294,20 @@ def main() -> None:
             primed.add(name)
             print(f"Nový zdroj {SOURCE_LABELS[name]}: {len(current)} existujúcich inzerátov označených ako videných (bez odoslania).")
 
+    # byty, o ktorých už vieme (z ľubovoľného portálu) - nový inzerát toho istého bytu
+    # na ďalšom portáli neposielame znova
+    known = [_fingerprint(l) for l in all_listings if l["id"] in seen_ids[l["source"]]]
     new_count = 0
     for listing in all_listings:
         source, listing_id = listing["source"], listing["id"]
         if listing_id in seen_ids[source]:
             continue
         seen_ids[source].add(listing_id)
+        fp = _fingerprint(listing)
+        if any(_same_flat(k, fp) for k in known):
+            print(f"  duplicita (ten istý byt už poznáme z iného inzerátu): {listing['url']}")
+            continue
+        known.append(fp)
 
         full_description = _resolve_description(listing)
         reason = ownership.excluded_reason(listing["title"], listing["url"], full_description)
@@ -245,12 +319,12 @@ def main() -> None:
         listing["condition"] = condition.detect_condition(full_description)
 
         try:
-            listing["market_estimate"] = market.estimate_value(listing)
+            listing["market_estimate"] = estimator.estimate_value(listing)
         except Exception as exc:  # noqa: BLE001 - odhad je len bonus, nesmie zhodiť beh
             print(f"  varovanie: odhad hodnoty zlyhal ({listing['url']}): {exc}", file=sys.stderr)
             listing["market_estimate"] = None
         try:
-            listing["rent_estimate"] = market.estimate_rent(listing, full_description)
+            listing["rent_estimate"] = estimator.estimate_rent(listing, full_description)
         except Exception as exc:  # noqa: BLE001
             print(f"  varovanie: odhad nájmu zlyhal ({listing['url']}): {exc}", file=sys.stderr)
             listing["rent_estimate"] = None
@@ -267,7 +341,7 @@ def main() -> None:
     state_to_save["last_update_id"] = last_update_id
     state_to_save["primed_sources"] = sorted(primed)
     state_to_save["price_range"] = price_range
-    state_mod.save_state(state_to_save, sources=source_names)
+    state_mod.save_state(state_to_save, path=state_path, sources=source_names)
     print(f"Hotovo. Nových inzerátov odoslaných na Telegram: {new_count}")
 
 

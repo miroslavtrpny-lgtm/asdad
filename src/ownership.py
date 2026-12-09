@@ -10,17 +10,20 @@ import re
 # Only checked in the title/URL: ordinary OV listings routinely mention
 # "podíl na společných částech domu" or "výměna oken" in the description.
 _TITLE_ONLY = [
-    (r"pod[ií]l|spoluvlastn|ide[aá]ln[íi]|\b\d\s*/\s*\d\b", "podiel"),
+    (r"pod[ií]l|podiel|spoluvlastn|ide[aá]ln[íiy]|\b\d\s*/\s*\d\b", "podiel"),
     (r"v[yý]m[ěe]n|vym[ěe]n[íi]m", "výmena"),
-    (r"(?:obecn|st[aá]tn)[íi]\w*\s+byt", "obecný byt"),
+    (r"(?:obecn|st[aá]tn|št[aá]tn)[íiýy]\w*\s+byt|n[aá]jomn[ýy]\w*\s+byt", "obecný/nájomný byt"),
+    (r"nebytov", "nebytový priestor"),
+    (r"rodinn[ýyé]\s+d[oů]m", "rodinný dom"),
+    (r"do[žz]ivotn|do[žz]it[íi]", "doživotné bývanie"),
 ]
 _ANYWHERE = [
     (r"dra[žz]b|drazb", "dražba"),
-    (r"p[řr]evod\s+n[aá]jm|p[řr]evod\s+n[aá]jemn[íi]\s+smlouv", "prevod nájmu"),
+    (r"p[řr]evod\s+n[aá]jm|p[řr]evod\s+n[aá]jemn[íi]\s+smlouv|prevod\s+n[aá]jomn|odstupn[ée]", "prevod nájmu"),
 ]
 _TITLE_ONLY_RE = [(re.compile(p, re.IGNORECASE), label) for p, label in _TITLE_ONLY]
 _ANYWHERE_RE = [(re.compile(p, re.IGNORECASE), label) for p, label in _ANYWHERE]
-_OSOBNI_RE = re.compile(r"osobn[íi]\w*\s+vlastnictv", re.IGNORECASE)
+_OSOBNI_RE = re.compile(r"osobn\w*\s+vlastn[ií]ctv", re.IGNORECASE)
 _DRUZSTEVNI_RE = re.compile(r"dru[žz]stevn", re.IGNORECASE)
 
 

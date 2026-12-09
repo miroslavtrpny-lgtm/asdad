@@ -5,13 +5,17 @@ sources expose - so treat the result as a hint, not a fact.
 """
 import re
 
-_NOVOSTAVBA = [r"novostavb", r"nov[eě]\s+postaven"]
+_NOVOSTAVBA = [r"novostavb", r"nov[eě]\s+postaven", r"novopostaven"]
 _PO_REKONSTRUKCI = [
     r"po\s+(?:kompletn[íi]\s+)?rekonstrukci",
     r"kompletn[eě]\s+zrekonstruovan",
     r"celkov[eě]\s+zrekonstruovan",
     r"\bzrekonstruovan[ýáé]",
     r"po\s+rekonstrukci",
+    # slovensky
+    r"po\s+(?:kompletnej\s+|celkovej\s+)?rekon[sš]trukci",
+    r"zrekon[sš]truovan",
+    r"kompletne\s+prerob",
 ]
 _PRED_REKONSTRUKCI = [
     r"p[řr]ed\s+rekonstrukc",
@@ -24,6 +28,14 @@ _PRED_REKONSTRUKCI = [
     r"k\s+opravě",
     r"p[ůu]vodn[íi]m?\s+stavu",
     r"v\s+rekonstrukci",
+    # slovensky
+    r"pred\s+rekon[sš]trukci",
+    r"na\s+rekon[sš]trukci",
+    r"(?:vy[žz]aduje|potrebuje)\s+(?:celkov[uú]\s+|kompletn[uú]\s+)?rekon[sš]trukci",
+    r"nutn[aá]\s+rekon[sš]trukci",
+    r"p[ôo]vodn\w*\s+stav",
+    r"zl[ýo]m?\s+stave?",
+    r"na\s+opravu",
 ]
 
 _NOVOSTAVBA_RE = re.compile("|".join(_NOVOSTAVBA), re.IGNORECASE)

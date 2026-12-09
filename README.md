@@ -100,3 +100,22 @@ ak chceš pomôcť aj s týmto nastavením.
 - Odhad nájomníka je best-effort z textu inzerátu, nie spoľahlivý údaj.
 - Aby sa nešpecifikoval rovnaký byt viackrát: `data/seen.json` drží posledných
   6000 ID z každého zdroja.
+
+## Slovensko (samostatný bot a skupina)
+
+Ten istý kód beží aj pre Slovensko (`COUNTRY=sk`), v tom istom 5-minútovom behu,
+ale s vlastným Telegram botom, vlastnou skupinou a vlastnou pamäťou (`data/seen_sk.json`).
+
+- Zdroje: Bazoš.sk, Nehnuteľnosti.sk (rovnaké inzeráty majú aj Reality.sk a Byty.sk),
+  TopReality.sk, Bazar.sk. Vynechané: Bezrealitky.sk (v rozsahu žiadne slovenské byty),
+  Trh.sk a Avizo.sk (v rozsahu takmer nič), weby realitných kancelárií (duplicity).
+- Cena: 24 500 – 60 000 € (600 000 Kč podľa kurzu ECB z 8. 12. 2026). Zmena cez repo
+  Variables `MIN_PRICE_EUR` / `MAX_PRICE_EUR`.
+- Odhad hodnoty a nájmu: porovnanie s bytmi s rovnakým počtom izieb v tej istej obci
+  (alebo okrese) na Nehnuteľnosti.sk, bez novostavieb.
+- Príkazy: `/vsetko`, `/<mesto>` (napr. `/kosice`, `/banska_bystrica`), `/pomoc`.
+- Secrets: `TELEGRAM_BOT_TOKEN_SK`, `TELEGRAM_CHAT_ID_SK`. Kým nie sú nastavené,
+  slovenské kolo sa preskočí.
+
+Pre obe krajiny: ten istý byt inzerovaný na viacerých portáloch príde ako jedno
+upozornenie a v zoznamoch je raz, s vypísanými portálmi.

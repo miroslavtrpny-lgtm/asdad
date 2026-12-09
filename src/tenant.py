@@ -14,6 +14,13 @@ _TENANT_YES = [
     r"n[aá]jemn[ií]\s+smlouv",
     r"v[yý]nos\s+z\s+pron[aá]jmu",
     r"stávaj[íi]c[íi]m\s+n[aá]jemn",
+    # slovensky
+    r"s\s+n[aá]jomn[ií]k",
+    r"prenajat[ýáéyaeo]*\b",
+    r"n[aá]jomn[aá]\s+zmluv|n[aá]jomnou\s+zmluvou",
+    r"v[yý]nos\s+z\s+pren[aá]jmu",
+    r"s[uú][čc]asn[ýy]m?\s+n[aá]jomn",
+    r"obsaden[ýy]\s+n[aá]jomn",
 ]
 _TENANT_NO = [
     r"voln[yý]\s+ihned",
@@ -22,6 +29,11 @@ _TENANT_NO = [
     r"neobsazen",
     r"k\s+okam[žz]it[eé]mu\s+nast[eě]hov[aá]n[ií]",
     r"voln[eé]\s+k\s+pod?ed[aá]n[ií]",
+    # slovensky
+    r"vo[ľl]n[ýy]\s+ihne[ďd]|ihne[ďd]\s+vo[ľl]n",
+    r"vo[ľl]n[ýy]\s+(?:na|k)\s+nas[ťt]ahovan",
+    r"bez\s+n[aá]jomn[ií]ka",
+    r"k\s+okam[žz]it[eé]mu\s+nas[ťt]ahovaniu",
 ]
 
 _YES_RE = re.compile("|".join(_TENANT_YES), re.IGNORECASE)
