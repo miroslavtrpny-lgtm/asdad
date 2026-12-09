@@ -1,7 +1,11 @@
+import csv
 import html
+import io
 import os
 import sys
 import time
+
+import requests
 
 from . import (bazar_sk, bazos, bazos_sk, bezrealitky, byt_sk, condition, dispozice, hyperinzerce, inzercia_sk, market,
                market_sk, nehnutelnosti,
@@ -36,6 +40,7 @@ COUNTRIES = {
         "default_range": (24_500, 60_000),  # 600 000 Kč podľa kurzu ECB z 8. 12. 2026 (24,485 Kč/€)
         "market": market_sk,
         "all_command": "vsetko",
+        "show_czk": True,  # kolega je Čech - pri eurách vždy aj prepočet na koruny
         "city_examples": "/kosice, /levice, /banska_bystrica, /ziar_nad_hronom",
     },
 }
@@ -58,8 +63,40 @@ def _fmt_kc(amount: int) -> str:
     return f"{amount:,}".replace(",", " ")
 
 
+FALLBACK_CZK_PER_EUR = 24.485  # ECB 8. 12. 2026, keď kurz nejde načítať
+CZK_PER_EUR = None
+
+
+def _load_czk_rate() -> float:
+    try:
+        resp = requests.get("https://data-api.ecb.europa.eu/service/data/EXR/D.CZK.EUR.SP00.A",
+                            params={"lastNObservations": 1, "format": "csvdata"}, timeout=15)
+        resp.raise_for_status()
+        row = list(csv.DictReader(io.StringIO(resp.text)))[-1]
+        return float(row["OBS_VALUE"])
+    except Exception as exc:  # noqa: BLE001 - kurz je len doplnok, nesmie zhodiť beh
+        print(f"  varovanie: kurz ECB nejde načítať ({exc}), používam {FALLBACK_CZK_PER_EUR}", file=sys.stderr)
+        return FALLBACK_CZK_PER_EUR
+
+
+def _czk(amount: float) -> str:
+    value = amount * CZK_PER_EUR
+    step = 1000 if value >= 100_000 else 100 if value >= 10_000 else 10
+    return _fmt_kc(int(round(value / step) * step))
+
+
 def _money(amount: int, suffix: str = "") -> str:
-    return f"{_fmt_kc(amount)} {CFG['currency']}{suffix}"
+    text = f"{_fmt_kc(amount)} {CFG['currency']}{suffix}"
+    if CFG.get("show_czk") and CZK_PER_EUR:
+        text += f" (≈ {_czk(amount)} Kč{suffix})"
+    return text
+
+
+def _money_range(low: int, high: int, suffix: str = "") -> str:
+    text = f"{_fmt_kc(low)}–{_fmt_kc(high)} {CFG['currency']}{suffix}"
+    if CFG.get("show_czk") and CZK_PER_EUR:
+        text += f" (≈ {_czk(low)}–{_czk(high)} Kč{suffix})"
+    return text
 
 
 def _format_market_line(market_estimate) -> str:
@@ -78,13 +115,13 @@ def _format_rent_line(rent_estimate) -> str:
     if "value" in rent_estimate:
         return f"🏦 Nájom: {_money(rent_estimate['value'], '/mesiac')} ({rent_estimate['source']})"
     return (
-        f"🏦 Odhad nájmu: {_fmt_kc(rent_estimate['low'])}–{_money(rent_estimate['high'], '/mesiac')} "
+        f"🏦 Odhad nájmu: {_money_range(rent_estimate['low'], rent_estimate['high'], '/mesiac')} "
         f"({rent_estimate['source']}, z {rent_estimate['comps_count']} porovnateľných)"
     )
 
 
 def _format_price_range(min_price: int, max_price: int) -> str:
-    return f"od {_fmt_kc(min_price)} do {_money(max_price)}" if min_price else f"do {_money(max_price)}"
+    return f"od {_money_range(min_price, max_price)}".replace("–", " do ", 1) if min_price else f"do {_money(max_price)}"
 
 
 def _format_message(listing: dict, min_price: int, max_price: int) -> str:
@@ -236,7 +273,11 @@ def _handle_commands(telegram, token: str, chat_id: str, last_update_id: int, al
 
 
 def main() -> None:
+    global CZK_PER_EUR
     _configure((os.environ.get("COUNTRY") or "cz").lower())
+    if CFG.get("show_czk"):
+        CZK_PER_EUR = _load_czk_rate()
+        print(f"Kurz ECB: 1 € = {CZK_PER_EUR} Kč")
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID")
     min_env, max_env = CFG["price_env"]
